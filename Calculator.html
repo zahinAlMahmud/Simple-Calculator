@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calc</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0F0F0F;
+    --panel: #181818;
+    --panel2: #202020;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #F0EDE6;
+    --muted: #888580;
+    --accent: #E8C547;
+    --accent-dim: rgba(232,197,71,0.12);
+    --accent-text: #1A1600;
+    --btn-num: #242424;
+    --btn-num-hover: #2E2E2E;
+    --btn-op: #2A2518;
+    --btn-op-hover: #352E1C;
+    --btn-fn: #1E1E1E;
+    --btn-fn-hover: #282828;
+    --btn-eq: #E8C547;
+    --btn-eq-hover: #F0D060;
+    --red: #E05555;
+    --green: #4CAF82;
+    --radius: 14px;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'IBM Plex Sans', sans-serif;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 600px 400px at 30% 20%, rgba(232,197,71,0.04) 0%, transparent 70%),
+      radial-gradient(ellipse 400px 500px at 80% 80%, rgba(232,197,71,0.03) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .calc-wrapper {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+
+  /* History panel */
+  .history-panel {
+    width: 200px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem;
+    max-height: 520px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .history-title {
+    font-size: 0.65rem;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .history-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .history-list::-webkit-scrollbar { width: 3px; }
+  .history-list::-webkit-scrollbar-track { background: transparent; }
+  .history-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .history-item {
+    cursor: pointer;
+    padding: 7px 9px;
+    border-radius: 8px;
+    transition: background 0.12s;
+  }
+
+  .history-item:hover { background: var(--panel2); }
+
+  .history-expr {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    line-height: 1.4;
+    word-break: break-all;
+  }
+
+  .history-result {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--accent);
+    margin-top: 2px;
+  }
+
+  .history-empty {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 1.5rem;
+    line-height: 1.6;
+  }
+
+  /* Main calc */
+  .calc {
+    width: 320px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  /* Display */
+  .display {
+    padding: 1.5rem 1.5rem 1.25rem;
+    min-height: 130px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    border-bottom: 1px solid var(--border);
+    background: #141414;
+    position: relative;
+  }
+
+  .display-mode {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    display: flex;
+    gap: 6px;
+  }
+
+  .mode-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--border2);
+  }
+
+  .mode-dot.active { background: var(--accent); }
+
+  .display-expr {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.8125rem;
+    color: var(--muted);
+    text-align: right;
+    min-height: 18px;
+    margin-bottom: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .display-main {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 2.75rem;
+    font-weight: 300;
+    color: var(--text);
+    text-align: right;
+    line-height: 1;
+    transition: font-size 0.1s;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: -0.02em;
+  }
+
+  .display-main.error { color: var(--red); font-size: 1.1rem; font-weight: 400; }
+  .display-main.has-result { color: var(--accent); }
+
+  /* Button grid */
+  .btn-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border);
+  }
+
+  .btn {
+    background: var(--btn-num);
+    border: none;
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 1rem;
+    font-weight: 400;
+    height: 70px;
+    cursor: pointer;
+    transition: background 0.1s, transform 0.08s, color 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    user-select: none;
+  }
+
+  .btn:active { transform: scale(0.94); }
+
+  .btn.fn {
+    background: var(--btn-fn);
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+
+  .btn.fn:hover { background: var(--btn-fn-hover); color: var(--text); }
+  .btn.num:hover { background: var(--btn-num-hover); }
+
+  .btn.op {
+    background: var(--btn-op);
+    color: var(--accent);
+    font-size: 1.25rem;
+  }
+
+  .btn.op:hover { background: var(--btn-op-hover); }
+  .btn.op.active-op { background: var(--accent); color: var(--accent-text); }
+
+  .btn.eq {
+    background: var(--btn-eq);
+    color: var(--accent-text);
+    font-size: 1.5rem;
+    font-weight: 600;
+    grid-row: span 2;
+    height: 141px;
+  }
+
+  .btn.eq:hover { background: var(--btn-eq-hover); }
+  .btn.eq:active { transform: scale(0.96); }
+
+  .btn.zero { grid-column: span 2; justify-content: flex-start; padding-left: 28px; }
+
+  .btn.clear {
+    background: var(--btn-fn);
+    color: var(--red);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .btn.clear:hover { background: rgba(224,85,85,0.1); }
+
+  .btn.toggle-sign, .btn.percent {
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  /* ripple */
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.05);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .btn:active::after { opacity: 1; }
+
+  /* Keyboard hint strip */
+  .kb-strip {
+    padding: 8px 14px;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    border-top: 1px solid var(--border);
+  }
+
+  .kb-label {
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  .kb-key {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    background: var(--panel2);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+
+<div class="calc-wrapper">
+
+  <!-- History -->
+  <div class="history-panel">
+    <div class="history-title">History</div>
+    <div class="history-list" id="historyList">
+      <div class="history-empty" id="historyEmpty">No calculations yet.<br>Results appear here.</div>
+    </div>
+  </div>
+
+  <!-- Calculator -->
+  <div class="calc">
+    <div class="display">
+      <div class="display-mode">
+        <div class="mode-dot active" id="modeDeg" title="Degrees"></div>
+        <div class="mode-dot" id="modeRad" title="Radians"></div>
+      </div>
+      <div class="display-expr" id="displayExpr"></div>
+      <div class="display-main" id="displayMain">0</div>
+    </div>
+
+    <div class="btn-grid">
+      <!-- Row 1 -->
+      <button class="btn fn clear" data-action="clear">AC</button>
+      <button class="btn fn toggle-sign" data-action="sign">+/−</button>
+      <button class="btn fn percent" data-action="percent">%</button>
+      <button class="btn op" data-action="op" data-val="÷">÷</button>
+
+      <!-- Row 2 -->
+      <button class="btn num" data-action="num" data-val="7">7</button>
+      <button class="btn num" data-action="num" data-val="8">8</button>
+      <button class="btn num" data-action="num" data-val="9">9</button>
+      <button class="btn op" data-action="op" data-val="×">×</button>
+
+      <!-- Row 3 -->
+      <button class="btn num" data-action="num" data-val="4">4</button>
+      <button class="btn num" data-action="num" data-val="5">5</button>
+      <button class="btn num" data-action="num" data-val="6">6</button>
+      <button class="btn op" data-action="op" data-val="−">−</button>
+
+      <!-- Row 4 -->
+      <button class="btn num" data-action="num" data-val="1">1</button>
+      <button class="btn num" data-action="num" data-val="2">2</button>
+      <button class="btn num" data-action="num" data-val="3">3</button>
+      <button class="btn op" data-action="op" data-val="+">+</button>
+
+      <!-- Row 5 -->
+      <button class="btn num zero" data-action="num" data-val="0">0</button>
+      <button class="btn num" data-action="decimal">.</button>
+      <button class="btn eq" data-action="equals">=</button>
+    </div>
+
+    <div class="kb-strip">
+      <span class="kb-label">keyboard enabled</span>
+      <span class="kb-key">0–9</span>
+      <span class="kb-key">+-*/</span>
+      <span class="kb-key">Enter</span>
+      <span class="kb-key">Esc</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const display = document.getElementById('displayMain');
+  const exprEl = document.getElementById('displayExpr');
+  const historyList = document.getElementById('historyList');
+  const historyEmpty = document.getElementById('historyEmpty');
+
+  let current = '0';
+  let prev = null;
+  let operator = null;
+  let shouldReset = false;
+  let justEvaled = false;
+  let activeOpBtn = null;
+  let history = [];
+
+  function formatNum(n) {
+    if (isNaN(n) || !isFinite(n)) return n.toString();
+    const s = parseFloat(n.toPrecision(12)).toString();
+    if (s.length > 14) return parseFloat(n.toPrecision(10)).toExponential(4);
+    return s;
+  }
+
+  function updateDisplay(val, isResult = false, isError = false) {
+    display.textContent = val;
+    display.className = 'display-main' + (isError ? ' error' : isResult ? ' has-result' : '');
+    const len = val.toString().length;
+    display.style.fontSize = len > 14 ? '1.5rem' : len > 10 ? '2rem' : '2.75rem';
+  }
+
+  function setExpr(txt) { exprEl.textContent = txt || ''; }
+
+  function addHistory(expr, result) {
+    history.unshift({ expr, result });
+    if (history.length > 20) history.pop();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    historyEmpty.style.display = history.length ? 'none' : 'block';
+    const existing = historyList.querySelectorAll('.history-item');
+    existing.forEach(e => e.remove());
+    history.forEach((h, i) => {
+      const item = document.createElement('div');
+      item.className = 'history-item';
+      item.innerHTML = `<div class="history-expr">${h.expr}</div><div class="history-result">${h.result}</div>`;
+      item.addEventListener('click', () => {
+        current = h.result;
+        shouldReset = true;
+        justEvaled = false;
+        operator = null;
+        prev = null;
+        setExpr(h.expr + ' =');
+        updateDisplay(h.result, true);
+      });
+      historyList.appendChild(item);
+    });
+  }
+
+  function clearActiveOp() {
+    document.querySelectorAll('.btn.op').forEach(b => b.classList.remove('active-op'));
+    activeOpBtn = null;
+  }
+
+  function setActiveOp(btn) {
+    clearActiveOp();
+    if (btn) { btn.classList.add('active-op'); activeOpBtn = btn; }
+  }
+
+  function compute(a, op, b) {
+    a = parseFloat(a); b = parseFloat(b);
+    switch(op) {
+      case '+': return a + b;
+      case '−': return a - b;
+      case '×': return a * b;
+      case '÷': return b === 0 ? 'Error: ÷ by 0' : a / b;
+    }
+  }
+
+  function handleNum(val) {
+    if (shouldReset || justEvaled) {
+      current = val;
+      shouldReset = false;
+      justEvaled = false;
+    } else {
+      if (current === '0' && val !== '.') current = val;
+      else if (current.length < 15) current += val;
+    }
+    clearActiveOp();
+    updateDisplay(current);
+  }
+
+  function handleOp(val, btn) {
+    if (operator && !shouldReset && !justEvaled) {
+      const result = compute(prev, operator, current);
+      if (typeof result === 'string') { updateDisplay(result, false, true); setExpr(''); operator = null; prev = null; return; }
+      prev = formatNum(result);
+      updateDisplay(prev);
+    } else {
+      prev = current;
+    }
+    operator = val;
+    shouldReset = true;
+    justEvaled = false;
+    setExpr(`${prev} ${operator}`);
+    setActiveOp(btn);
+  }
+
+  function handleEquals() {
+    if (!operator || prev === null) return;
+    const expr = `${prev} ${operator} ${current}`;
+    const result = compute(prev, operator, current);
+    if (typeof result === 'string') {
+      updateDisplay(result, false, true);
+      setExpr(expr + ' =');
+      operator = null; prev = null;
+      return;
+    }
+    const formatted = formatNum(result);
+    addHistory(expr, formatted);
+    setExpr(expr + ' =');
+    updateDisplay(formatted, true);
+    current = formatted;
+    operator = null;
+    prev = null;
+    shouldReset = true;
+    justEvaled = true;
+    clearActiveOp();
+  }
+
+  function handleClear() {
+    current = '0'; prev = null; operator = null;
+    shouldReset = false; justEvaled = false;
+    setExpr('');
+    updateDisplay('0');
+    clearActiveOp();
+  }
+
+  function handleSign() {
+    if (current === '0') return;
+    current = current.startsWith('-') ? current.slice(1) : '-' + current;
+    updateDisplay(current);
+  }
+
+  function handlePercent() {
+    const n = parseFloat(current);
+    if (isNaN(n)) return;
+    current = formatNum(n / 100);
+    updateDisplay(current);
+  }
+
+  function handleDecimal() {
+    if (shouldReset || justEvaled) { current = '0.'; shouldReset = false; justEvaled = false; }
+    else if (!current.includes('.')) current += '.';
+    clearActiveOp();
+    updateDisplay(current);
+  }
+
+  document.querySelector('.btn-grid').addEventListener('click', e => {
+    const btn = e.target.closest('.btn');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const val = btn.dataset.val;
+    if (action === 'num') handleNum(val);
+    else if (action === 'op') handleOp(val, btn);
+    else if (action === 'equals') handleEquals();
+    else if (action === 'clear') handleClear();
+    else if (action === 'sign') handleSign();
+    else if (action === 'percent') handlePercent();
+    else if (action === 'decimal') handleDecimal();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key >= '0' && e.key <= '9') handleNum(e.key);
+    else if (e.key === '+') handleOp('+', document.querySelector('[data-val="+"]'));
+    else if (e.key === '-') handleOp('−', document.querySelector('[data-val="−"]'));
+    else if (e.key === '*') handleOp('×', document.querySelector('[data-val="×"]'));
+    else if (e.key === '/') { e.preventDefault(); handleOp('÷', document.querySelector('[data-val="÷"]')); }
+    else if (e.key === 'Enter' || e.key === '=') handleEquals();
+    else if (e.key === 'Escape' || e.key === 'c') handleClear();
+    else if (e.key === '.') handleDecimal();
+    else if (e.key === '%') handlePercent();
+    else if (e.key === 'Backspace') {
+      if (shouldReset || current === '0') return;
+      current = current.length > 1 ? current.slice(0, -1) : '0';
+      updateDisplay(current);
+    }
+  });
+
+  renderHistory();
+</script>
+</body>
+</html>
